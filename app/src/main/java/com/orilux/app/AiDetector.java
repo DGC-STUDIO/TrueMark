@@ -1,4 +1,4 @@
-package com.truemark.app;
+package com.orilux.app;
 
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -13,16 +13,7 @@ import java.util.Set;
 
 /**
  * Offline multi-signal forensic analyzer to estimate whether an image is AI-generated.
- *
- * Signals combined:
- *  1) Metadata / C2PA / PNG chunk signature scan for known AI generators
- *  2) Real camera EXIF presence check
- *  3) Common diffusion-model resolution & aspect-ratio check
- *  4) High-frequency Laplacian noise residual analysis
- *  5) Local texture / gradient entropy & flat-patch smoothness check
- *
- * Note: No offline heuristic is 100% infallible. A score >= 50 flags the image
- * as "Likely AI-Generated" and blocks verification marking.
+ * Strictly on-device — zero network calls.
  */
 public class AiDetector {
 
@@ -59,7 +50,7 @@ public class AiDetector {
 
     public static class AnalysisResult {
         public final boolean isAiGenerated;
-        public final int aiScore; // 0 (definitely natural) to 100 (strongly AI)
+        public final int aiScore;
         public final String verdict;
         public final String confidenceLabel;
         public final List<String> reasons;
@@ -89,10 +80,14 @@ public class AiDetector {
             this.hasCameraExif = hasCameraExif;
             this.matchedGenerator = matchedGenerator;
         }
+
+        public int getAuthenticityScore() {
+            return Math.max(0, Math.min(100, 100 - aiScore));
+        }
     }
 
     public static AnalysisResult analyze(byte[] rawBytes, Bitmap bitmap, String fileName) {
-        int score = 15; // slight neutral baseline
+        int score = 15;
         List<String> reasons = new ArrayList<>();
         String matchedGen = null;
         boolean hasCameraExif = false;
@@ -101,14 +96,12 @@ public class AiDetector {
         int height = bitmap.getHeight();
         String sizeKey = width + "x" + height;
 
-        // 1. Inspect raw bytes header/tail + PNG text chunks for AI signatures & camera EXIF
         StringBuilder searchable = new StringBuilder();
         if (fileName != null) {
             searchable.append(fileName.toLowerCase(Locale.US)).append(" ");
         }
 
         if (rawBytes != null && rawBytes.length > 0) {
-            // Read first 96KB and last 32KB (where EXIF/XMP/JUMBF/PNG chunks typically reside)
             int headLen = Math.min(rawBytes.length, 98304);
             searchable.append(new String(rawBytes, 0, headLen, StandardCharsets.ISO_8859_1)
                     .toLowerCase(Locale.US));
@@ -126,7 +119,7 @@ public class AiDetector {
                         if (lc.contains(k)) {
                             matchedGen = "Diffusion Prompt Metadata (" + k.trim() + ")";
                             score += 65;
-                            reasons.add("Found embedded AI generation metadata: \"" + k.trim() + "\"");
+                            reasons.add("Embedded AI prompt metadata found: \"" + k.trim() + "\"");
                             break;
                         }
                     }
@@ -142,13 +135,12 @@ public class AiDetector {
                 if (text.contains(sig)) {
                     matchedGen = sig.toUpperCase(Locale.US);
                     score += 65;
-                    reasons.add("Detected AI generator signature in file metadata: \"" + sig + "\"");
+                    reasons.add("AI generator signature detected: \"" + sig + "\"");
                     break;
                 }
             }
         }
 
-        // Check for real camera EXIF markers
         int cameraHits = 0;
         for (String marker : CAMERA_MARKERS) {
             if (text.contains(marker)) {
@@ -158,25 +150,23 @@ public class AiDetector {
         if (cameraHits >= 2 && matchedGen == null) {
             hasCameraExif = true;
             score -= 22;
-            reasons.add("Camera EXIF/hardware metadata markers detected (" + cameraHits + " signals)");
+            reasons.add("Natural camera EXIF markers present (" + cameraHits + " signals)");
         } else if (cameraHits == 0) {
             score += 10;
-            reasons.add("No camera EXIF metadata found");
+            reasons.add("No camera EXIF hardware trace found");
         }
 
-        // 2. Check exact common AI generator dimensions
         if (COMMON_AI_SIZES.contains(sizeKey)) {
             score += 18;
-            reasons.add("Exact resolution matches common AI output size (" + sizeKey + ")");
+            reasons.add("Canvas size matches common AI output (" + sizeKey + ")");
         } else if (width == height && width >= 512 && width % 64 == 0) {
             score += 12;
-            reasons.add("Square multiple-of-64 resolution (" + sizeKey + ") common in AI models");
+            reasons.add("Square multiple-of-64 dimensions (" + sizeKey + ")");
         } else {
             score -= 6;
-            reasons.add("Non-standard resolution (" + sizeKey + ") consistent with camera/cropped photo");
+            reasons.add("Organic photo dimensions (" + sizeKey + ")");
         }
 
-        // 3. Downsample for fast pixel forensic checks (max 256px wide)
         Bitmap sample = createSampleBitmap(bitmap, 256);
         int sw = sample.getWidth();
         int sh = sample.getHeight();
@@ -189,7 +179,6 @@ public class AiDetector {
             luma[i] = 0.299f * Color.red(p) + 0.587f * Color.green(p) + 0.114f * Color.blue(p);
         }
 
-        // 4. High-frequency Laplacian residual noise check
         double lapSum = 0;
         double lapSqSum = 0;
         int flatPatchCount = 0;
@@ -218,18 +207,17 @@ public class AiDetector {
             if (flatRatio > 0.62 && stdLap < 14.0) {
                 score += 18;
                 reasons.add(String.format(Locale.US,
-                        "Unusually smooth micro-texture (%.0f%% low-noise surface)", flatRatio * 100));
+                        "Overly smooth micro-texture (%.0f%% low-grain surface)", flatRatio * 100));
             } else if (flatRatio > 0.48 && !hasCameraExif) {
                 score += 10;
                 reasons.add(String.format(Locale.US,
-                        "Moderate smoothing detected (%.0f%% flat micro-patches)", flatRatio * 100));
+                        "Mild synthetic smoothing (%.0f%% flat patches)", flatRatio * 100));
             } else if (meanLap > 10.5 && stdLap > 18.0) {
                 score -= 10;
-                reasons.add("Natural high-frequency sensor grain and edge variation detected");
+                reasons.add("Rich natural sensor grain and edge detail");
             }
         }
 
-        // 5. Block variance consistency (AI images sometimes have overly uniform mid-tone regions)
         int blockSize = 16;
         int bw = sw / blockSize;
         int bh = sh / blockSize;
@@ -258,7 +246,7 @@ public class AiDetector {
             if (smoothBlockRatio > 0.45 && !hasCameraExif) {
                 score += 14;
                 reasons.add(String.format(Locale.US,
-                        "Synthetic-looking uniform regions (%.0f%% flat blocks)", smoothBlockRatio * 100));
+                        "Uniform synthetic tonal blocks (%.0f%% flat)", smoothBlockRatio * 100));
             }
         }
 
@@ -272,10 +260,10 @@ public class AiDetector {
         String verdict;
         String confidence;
         if (isAi) {
-            verdict = "AI-Generated Detected";
+            verdict = "AI Synthesis Detected";
             confidence = score >= 75 ? "High Confidence" : "Moderate Confidence";
         } else {
-            verdict = "Verified Authentic (Non-AI)";
+            verdict = "Verified Authentic";
             confidence = score <= 25 ? "High Confidence" : "Moderate Confidence";
         }
 

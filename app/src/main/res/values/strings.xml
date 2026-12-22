@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TrueMark</string>
-    <string name="tagline">Offline AI Detector &amp; Owner Certificate</string>
-    <string name="offline_badge">100% OFFLINE</string>
-    <string name="select_image">Select Image to Scan</string>
-    <string name="hint_owner_name">Enter owner name (e.g., Aarav Sharma)</string>
-    <string name="mark_and_certify">Mark Corner &amp; Create Certificate</string>
+    <string name="app_name">Orilux</string>
+    <string name="tagline">Authenticity Atelier · Offline</string>
+    <string name="select_image">Choose Artwork or Photo</string>
+    <string name="change_image">Pick Another</string>
+    <string name="hint_owner_name">Artist or owner name</string>
+    <string name="mark_and_certify">Stamp Corner &amp; Issue Certificate</string>
 </resources>

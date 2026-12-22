@@ -1,24 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_dark">#0B1120</color>
-    <color name="surface_card">#131C31</color>
-    <color name="surface_elevated">#1E293B</color>
-    <color name="border_subtle">#293548</color>
+    <!-- Orilux Light Atelier Palette -->
+    <color name="bg_canvas">#F4F8FC</color>
+    <color name="bg_canvas_alt">#EDF4FA</color>
+    <color name="surface_glass">#EEFFFFFF</color>
+    <color name="surface_soft">#F2F7FB</color>
+    <color name="border_ice">#D2E4F0</color>
+    <color name="border_glacier">#9BC7DF</color>
 
-    <color name="text_primary">#F8FAFC</color>
-    <color name="text_secondary">#94A3B8</color>
-    <color name="text_muted">#64748B</color>
+    <color name="ink_primary">#132238</color>
+    <color name="ink_secondary">#4C657F</color>
+    <color name="ink_muted">#7E96AE</color>
 
-    <color name="emerald_primary">#10B981</color>
-    <color name="emerald_dark">#065F46</color>
-    <color name="emerald_bg">#052E24</color>
-    <color name="emerald_text">#6EE7B7</color>
+    <color name="glacier_primary">#2D7FA8</color>
+    <color name="glacier_deep">#1F6286</color>
+    <color name="glacier_soft">#E5F2F9</color>
 
-    <color name="danger_primary">#EF4444</color>
-    <color name="danger_dark">#7F1D1D</color>
-    <color name="danger_bg">#2D1015</color>
-    <color name="danger_text">#FCA5A5</color>
+    <color name="teal_verified">#0E9F87</color>
+    <color name="teal_bg">#E9F9F5</color>
+    <color name="teal_border">#9ADBD0</color>
+    <color name="teal_ink">#0A705F</color>
 
-    <color name="accent_blue">#3B82F6</color>
-    <color name="accent_gold">#F59E0B</color>
+    <color name="rose_blocked">#D94E66</color>
+    <color name="rose_bg">#FEF0F3</color>
+    <color name="rose_border">#F3B6C1</color>
+    <color name="rose_ink">#A62F46</color>
+
+    <color name="pearl_gold">#C99B48</color>
 </resources>

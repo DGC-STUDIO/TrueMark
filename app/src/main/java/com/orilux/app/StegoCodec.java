@@ -1,4 +1,4 @@
-package com.truemark.app;
+package com.orilux.app;
 
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -7,27 +7,21 @@ import java.nio.charset.StandardCharsets;
 import java.util.zip.CRC32;
 
 /**
- * Invisible LSB (Least Significant Bit) steganography codec.
+ * Invisible LSB (Least Significant Bit) steganography codec for Orilux.
+ * Embeds the Owner Certificate JSON starting from the BOTTOM row moving upward
+ * so the visible Orilux corner logo badge at the TOP never collides with it.
  *
- * Embeds the TrueMark Owner Certificate JSON starting from the BOTTOM row
- * moving upward (R, G, B LSBs = 3 bits per pixel). Writing from the bottom
- * ensures the visible verification logo stamped at the TOP-LEFT or TOP-RIGHT
- * corner never collides with or corrupts the embedded certificate.
- *
- * Frame format:
- *   [4 bytes magic "TMRK"] [1 byte version=1] [4 bytes payloadLen] [payload bytes] [4 bytes CRC32]
+ * Frame: [4 bytes magic "ORLX"] [1 byte version=1] [4 bytes len] [payload] [4 bytes CRC32]
+ * Also decodes legacy "TMRK" headers seamlessly.
  */
 public class StegoCodec {
-    private static final byte[] MAGIC = new byte[]{'T', 'M', 'R', 'K'};
+    private static final byte[] MAGIC = new byte[]{'O', 'R', 'L', 'X'};
+    private static final byte[] LEGACY_MAGIC = new byte[]{'T', 'M', 'R', 'K'};
     private static final byte VERSION = 0x01;
-    private static final int HEADER_LEN = 4 + 1 + 4; // 9 bytes
-    private static final int FOOTER_LEN = 4;         // CRC32
-    private static final int MAX_PAYLOAD_LEN = 16 * 1024; // 16 KB safety cap
+    private static final int HEADER_LEN = 4 + 1 + 4;
+    private static final int FOOTER_LEN = 4;
+    private static final int MAX_PAYLOAD_LEN = 16 * 1024;
 
-    /**
-     * Returns a mutable ARGB_8888 copy with the certificate invisibly embedded,
-     * or null if the bitmap is too small to hold the payload.
-     */
     public static Bitmap embed(Bitmap source, String jsonPayload) {
         byte[] payload = jsonPayload.getBytes(StandardCharsets.UTF_8);
         if (payload.length > MAX_PAYLOAD_LEN) return null;
@@ -63,27 +57,16 @@ public class StegoCodec {
                 int g = Color.green(p);
                 int b = Color.blue(p);
 
-                if (bitIdx < totalBits) {
-                    r = (r & 0xFE) | getBit(frame, bitIdx++);
-                }
-                if (bitIdx < totalBits) {
-                    g = (g & 0xFE) | getBit(frame, bitIdx++);
-                }
-                if (bitIdx < totalBits) {
-                    b = (b & 0xFE) | getBit(frame, bitIdx++);
-                }
+                if (bitIdx < totalBits) r = (r & 0xFE) | getBit(frame, bitIdx++);
+                if (bitIdx < totalBits) g = (g & 0xFE) | getBit(frame, bitIdx++);
+                if (bitIdx < totalBits) b = (b & 0xFE) | getBit(frame, bitIdx++);
                 row[x] = Color.argb(a, r, g, b);
             }
             out.setPixels(row, 0, width, 0, y, width, 1);
         }
-
         return out;
     }
 
-    /**
-     * Attempts to extract a verified Owner Certificate JSON string from pixel LSBs.
-     * Returns null if no valid magic header or CRC32 match is found.
-     */
     public static String extract(Bitmap bitmap) {
         if (bitmap == null) return null;
         int width = bitmap.getWidth();
@@ -91,13 +74,12 @@ public class StegoCodec {
         int capacityBytes = (width * height * 3) / 8;
         if (capacityBytes < HEADER_LEN + FOOTER_LEN) return null;
 
-        // Read header first (9 bytes = 72 bits)
         byte[] header = readBytesFromBottom(bitmap, 0, HEADER_LEN);
         if (header == null) return null;
 
-        for (int i = 0; i < 4; i++) {
-            if (header[i] != MAGIC[i]) return null;
-        }
+        boolean matchNew = matchesMagic(header, MAGIC);
+        boolean matchLegacy = matchesMagic(header, LEGACY_MAGIC);
+        if (!matchNew && !matchLegacy) return null;
         if (header[4] != VERSION) return null;
 
         int payloadLen = readInt(header, 5);
@@ -117,6 +99,13 @@ public class StegoCodec {
         if ((int) crc.getValue() != expectedCrc) return null;
 
         return new String(payload, StandardCharsets.UTF_8);
+    }
+
+    private static boolean matchesMagic(byte[] header, byte[] magic) {
+        for (int i = 0; i < 4; i++) {
+            if (header[i] != magic[i]) return false;
+        }
+        return true;
     }
 
     private static byte[] readBytesFromBottom(Bitmap bitmap, int byteOffset, int length) {

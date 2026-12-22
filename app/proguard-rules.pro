@@ -1,2 +1,2 @@
-# Keep TrueMark model classes
--keep class com.truemark.app.** { *; }
+# Keep Orilux model classes
+-keep class com.orilux.app.** { *; }

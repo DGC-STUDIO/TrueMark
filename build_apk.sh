@@ -19,8 +19,8 @@ echo "[2/6] Linking resources and generating R.java..."
   --manifest "$APP_DIR/AndroidManifest.xml" \
   --min-sdk-version 24 \
   --target-sdk-version 35 \
-  --version-code 1 \
-  --version-name "1.0.0" \
+  --version-code 2 \
+  --version-name "2.0.0" \
   --java "$OUT_DIR/gen" \
   -o "$OUT_DIR/unaligned.apk" \
   "$OUT_DIR/compiled_res.zip"
@@ -42,17 +42,17 @@ echo "[5/6] Packaging classes.dex and aligning APK..."
 (cd "$OUT_DIR/dex" && zip -q "$OUT_DIR/unaligned.apk" classes.dex)
 "$BUILD_TOOLS/zipalign" -f -p 4 "$OUT_DIR/unaligned.apk" "$OUT_DIR/aligned.apk"
 
-echo "[6/6] Signing APK with debug keystore..."
+echo "[6/6] Signing APK with keystore..."
 KEYSTORE="$HOME/.android/debug.keystore"
 if [ ! -f "$KEYSTORE" ]; then
   mkdir -p "$HOME/.android"
   keytool -genkey -v -keystore "$KEYSTORE" \
     -storepass android -alias androiddebugkey -keypass android \
     -keyalg RSA -keysize 2048 -validity 10000 \
-    -dname "CN=TrueMark Debug,O=TrueMark,C=IN" >/dev/null 2>&1
+    -dname "CN=Orilux Atelier,O=Orilux,C=IN" >/dev/null 2>&1
 fi
 
-FINAL_APK="$PROJECT_DIR/TrueMark-v1.0.0.apk"
+FINAL_APK="$PROJECT_DIR/Orilux-v2.0.0.apk"
 "$BUILD_TOOLS/apksigner" sign \
   --ks "$KEYSTORE" \
   --ks-pass pass:android \

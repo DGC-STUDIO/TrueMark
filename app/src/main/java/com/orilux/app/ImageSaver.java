@@ -1,4 +1,4 @@
-package com.truemark.app;
+package com.orilux.app;
 
 import android.content.ContentResolver;
 import android.content.ContentValues;
@@ -15,8 +15,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 /**
- * Saves certified lossless PNG images into Pictures/TrueMark/ so they appear in the Gallery
- * with the Owner Name included in the file name.
+ * Saves certified lossless PNG images into Pictures/Orilux/ with the Owner Name in the filename.
  */
 public class ImageSaver {
 
@@ -36,7 +35,7 @@ public class ImageSaver {
             ContentValues values = new ContentValues();
             values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
             values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
-            values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/TrueMark");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Orilux");
             values.put(MediaStore.Images.Media.IS_PENDING, 1);
 
             Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
@@ -52,9 +51,9 @@ public class ImageSaver {
             values.clear();
             values.put(MediaStore.Images.Media.IS_PENDING, 0);
             resolver.update(uri, values, null, null);
-            return new SaveResult(uri, "Pictures/TrueMark/" + fileName);
+            return new SaveResult(uri, "Pictures/Orilux/" + fileName);
         } else {
-            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "TrueMark");
+            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Orilux");
             if (!dir.exists() && !dir.mkdirs()) {
                 throw new IOException("Could not create directory: " + dir.getAbsolutePath());
             }
@@ -65,7 +64,7 @@ public class ImageSaver {
             }
             MediaScannerConnection.scanFile(context, new String[]{outFile.getAbsolutePath()},
                     new String[]{"image/png"}, null);
-            return new SaveResult(Uri.fromFile(outFile), "Pictures/TrueMark/" + fileName);
+            return new SaveResult(Uri.fromFile(outFile), "Pictures/Orilux/" + fileName);
         }
     }
 }

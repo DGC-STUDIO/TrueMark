@@ -1,4 +1,4 @@
-package com.truemark.app;
+package com.orilux.app;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -9,17 +9,22 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Represents an Owner Certificate embedded into a verified (non-AI) image.
+ * Represents an Orilux Owner Certificate of Provenance embedded in a verified (non-AI) image.
  */
 public class CertificateData {
     public static final String CORNER_TOP_LEFT = "TOP_LEFT";
     public static final String CORNER_TOP_RIGHT = "TOP_RIGHT";
+
+    public static final String STYLE_GLASS = "GLASS";
+    public static final String STYLE_EMBLEM = "EMBLEM";
+    public static final String STYLE_STAMP = "STAMP";
 
     public final String certificateId;
     public final String ownerName;
     public final long timestampMs;
     public final String formattedDate;
     public final String corner;
+    public final String badgeStyle;
     public final int aiScore;
     public final String imageSha256;
     public final String originalFileName;
@@ -31,6 +36,7 @@ public class CertificateData {
             String ownerName,
             long timestampMs,
             String corner,
+            String badgeStyle,
             int aiScore,
             String imageSha256,
             String originalFileName,
@@ -40,7 +46,8 @@ public class CertificateData {
         this.ownerName = ownerName;
         this.timestampMs = timestampMs;
         this.formattedDate = formatDate(timestampMs);
-        this.corner = corner;
+        this.corner = corner != null ? corner : CORNER_TOP_LEFT;
+        this.badgeStyle = badgeStyle != null ? badgeStyle : STYLE_GLASS;
         this.aiScore = aiScore;
         this.imageSha256 = imageSha256;
         this.originalFileName = originalFileName;
@@ -50,15 +57,17 @@ public class CertificateData {
     public static CertificateData createNew(
             String ownerName,
             String corner,
+            String badgeStyle,
             int aiScore,
             String imageSha256,
             String originalFileName
     ) {
-        String id = "TM-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.US);
+        String id = "OX-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.US);
         long now = System.currentTimeMillis();
         String safeOwner = sanitizeForFileName(ownerName);
-        String savedName = "TrueMark_" + safeOwner + "_" + id + ".png";
-        return new CertificateData(id, ownerName.trim(), now, corner, aiScore, imageSha256, originalFileName, savedName);
+        String savedName = "Orilux_" + safeOwner + "_" + id + ".png";
+        return new CertificateData(id, ownerName.trim(), now, corner, badgeStyle, aiScore,
+                imageSha256, originalFileName, savedName);
     }
 
     public static String sanitizeForFileName(String raw) {
@@ -80,13 +89,25 @@ public class CertificateData {
         return CORNER_TOP_RIGHT.equals(corner) ? "Top-Right" : "Top-Left";
     }
 
+    public String getStyleLabel() {
+        if (STYLE_EMBLEM.equals(badgeStyle)) return "Pure Emblem";
+        if (STYLE_STAMP.equals(badgeStyle)) return "Atelier Stamp";
+        return "Glass Pill";
+    }
+
+    public int getAuthenticityScore() {
+        return Math.max(0, Math.min(100, 100 - aiScore));
+    }
+
     public String toJson() {
         try {
             JSONObject obj = new JSONObject();
+            obj.put("brand", "Orilux");
             obj.put("id", certificateId);
             obj.put("owner", ownerName);
             obj.put("ts", timestampMs);
             obj.put("corner", corner);
+            obj.put("style", badgeStyle);
             obj.put("aiScore", aiScore);
             obj.put("sha256", imageSha256);
             obj.put("origFile", originalFileName != null ? originalFileName : "");
@@ -109,6 +130,7 @@ public class CertificateData {
                     owner,
                     obj.optLong("ts", System.currentTimeMillis()),
                     obj.optString("corner", CORNER_TOP_LEFT),
+                    obj.optString("style", STYLE_GLASS),
                     obj.optInt("aiScore", 0),
                     obj.optString("sha256", ""),
                     obj.optString("origFile", ""),

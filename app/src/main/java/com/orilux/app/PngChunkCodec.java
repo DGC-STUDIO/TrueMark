@@ -1,4 +1,4 @@
-package com.truemark.app;
+package com.orilux.app;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
@@ -8,9 +8,10 @@ import java.util.List;
 import java.util.zip.CRC32;
 
 /**
- * Pure-Java PNG chunk reader & writer for:
- *  1) Embedding & reading TrueMark Owner Certificates in a PNG tEXt chunk.
- *  2) Extracting text chunks (tEXt / iTXt / zTXt keywords) to inspect for AI generation tags.
+ * Pure-Java PNG chunk reader & writer for Orilux:
+ *  1) Embeds & extracts Owner Certificates in a PNG tEXt chunk ("OriluxCert").
+ *  2) Also reads legacy "TrueMarkCert" chunks for seamless backwards compatibility.
+ *  3) Extracts all text chunks to inspect for offline AI generation tags.
  */
 public class PngChunkCodec {
 
@@ -18,7 +19,8 @@ public class PngChunkCodec {
             (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
     };
 
-    public static final String CERT_KEYWORD = "TrueMarkCert";
+    public static final String CERT_KEYWORD = "OriluxCert";
+    private static final String LEGACY_KEYWORD = "TrueMarkCert";
 
     public static boolean isPng(byte[] data) {
         if (data == null || data.length < 8) return false;
@@ -28,9 +30,6 @@ public class PngChunkCodec {
         return true;
     }
 
-    /**
-     * Inserts a tEXt chunk with the TrueMarkCert keyword immediately before IEND.
-     */
     public static byte[] embedCertificate(byte[] pngBytes, String jsonPayload) {
         if (!isPng(pngBytes)) return pngBytes;
 
@@ -38,7 +37,7 @@ public class PngChunkCodec {
         byte[] textBytes = jsonPayload.getBytes(StandardCharsets.UTF_8);
         byte[] chunkData = new byte[keywordBytes.length + 1 + textBytes.length];
         System.arraycopy(keywordBytes, 0, chunkData, 0, keywordBytes.length);
-        chunkData[keywordBytes.length] = 0; // null separator
+        chunkData[keywordBytes.length] = 0;
         System.arraycopy(textBytes, 0, chunkData, keywordBytes.length + 1, textBytes.length);
 
         byte[] typeBytes = "tEXt".getBytes(StandardCharsets.US_ASCII);
@@ -77,12 +76,10 @@ public class PngChunkCodec {
         return pngBytes;
     }
 
-    /**
-     * Extracts the TrueMarkCert JSON payload if present in a PNG tEXt chunk.
-     */
     public static String extractCertificate(byte[] pngBytes) {
         if (!isPng(pngBytes)) return null;
         int pos = 8;
+        String legacyMatch = null;
         while (pos + 12 <= pngBytes.length) {
             int length = readInt(pngBytes, pos);
             if (length < 0 || pos + 12 + length > pngBytes.length) break;
@@ -92,11 +89,13 @@ public class PngChunkCodec {
                 int nullIdx = findNull(pngBytes, dataStart, dataStart + length);
                 if (nullIdx > dataStart) {
                     String key = new String(pngBytes, dataStart, nullIdx - dataStart, StandardCharsets.ISO_8859_1);
-                    if (CERT_KEYWORD.equals(key)) {
-                        int valStart = nullIdx + 1;
-                        int valLen = (dataStart + length) - valStart;
-                        if (valLen > 0) {
+                    int valStart = nullIdx + 1;
+                    int valLen = (dataStart + length) - valStart;
+                    if (valLen > 0) {
+                        if (CERT_KEYWORD.equals(key)) {
                             return new String(pngBytes, valStart, valLen, StandardCharsets.UTF_8);
+                        } else if (LEGACY_KEYWORD.equals(key)) {
+                            legacyMatch = new String(pngBytes, valStart, valLen, StandardCharsets.UTF_8);
                         }
                     }
                 }
@@ -104,12 +103,9 @@ public class PngChunkCodec {
             if ("IEND".equals(type)) break;
             pos += 12 + length;
         }
-        return null;
+        return legacyMatch;
     }
 
-    /**
-     * Returns all text chunk key=value snippets for offline AI metadata inspection.
-     */
     public static List<String> extractAllTextChunks(byte[] pngBytes) {
         List<String> results = new ArrayList<>();
         if (!isPng(pngBytes)) return results;
@@ -142,14 +138,5 @@ public class PngChunkCodec {
                 | ((data[offset + 1] & 0xFF) << 16)
                 | ((data[offset + 2] & 0xFF) << 8)
                 | (data[offset + 3] & 0xFF);
-    }
-
-    private static byte[] intToBytes(int v) {
-        return new byte[]{
-                (byte) ((v >>> 24) & 0xFF),
-                (byte) ((v >>> 16) & 0xFF),
-                (byte) ((v >>> 8) & 0xFF),
-                (byte) (v & 0xFF)
-        };
     }
 }
