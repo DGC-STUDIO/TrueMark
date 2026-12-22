@@ -1,0 +1,10 @@
+build_out/
+.gradle/
+build/
+app/build/
+*.iml
+.idea/
+local.properties
+*.keystore
+*.apk
+*.idsig
